@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consumer Behavior Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;700&display=swap');
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+        .dashboard-container {
+            max-width: 1200px;
+            margin: auto;
+            padding: 2rem;
+        }
+        .card {
+            background-color: white;
+            padding: 1.5rem;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .filter-dropdown {
+            border: 1px solid #d1d5db;
+            border-radius: 0.5rem;
+            padding: 0.5rem;
+            background-color: #ffffff;
+            font-size: 0.875rem;
+        }
+        .table-container {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 0.75rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        th {
+            background-color: #f9fafb;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.875rem;
+            letter-spacing: 0.05em;
+        }
+        tr:hover {
+            background-color: #f3f4f6;
+        }
+        .filter-input {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid #d1d5db;
+            border-radius: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard-container">
+        <h1 class="text-4xl font-bold text-center mb-8">แดชบอร์ดพฤติกรรมผู้บริโภค</h1>
+
+        <!-- Loading Message Section -->
+        <div id="statusMessage" class="text-center text-gray-500 mb-8 p-4">
+            กำลังโหลดข้อมูลจาก Google Sheets...
+        </div>
+
+        <!-- Dashboard Content Section - Initially hidden -->
+        <div id="dashboardContent" class="hidden">
+            <!-- Card Section -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+                <div class="card text-center">
+                    <p class="text-gray-500 text-lg">จำนวนผู้ใช้งานทั้งหมด</p>
+                    <h2 id="totalUsers" class="text-5xl font-bold mt-2">...</h2>
+                </div>
+                <div class="card text-center">
+                    <p class="text-gray-500 text-lg">คะแนนความพึงพอใจเฉลี่ย</p>
+                    <h2 id="avgSatisfaction" class="text-5xl font-bold mt-2">...</h2>
+                </div>
+                <div class="card text-center">
+                    <p class="text-gray-500 text-lg">ค่าใช้จ่ายเฉลี่ยต่อคน</p>
+                    <h2 id="avgSpending" class="text-5xl font-bold mt-2">...</h2>
+                </div>
+            </div>
+
+            <!-- Chart Section -->
+            <div class="card mb-8">
+                <h3 class="text-xl font-semibold mb-4">จำนวนผู้ใช้ตามแพลตฟอร์ม</h3>
+                <canvas id="platformChart"></canvas>
+            </div>
+
+            <!-- Table Section -->
+            <div class="card">
+                <h3 class="text-xl font-semibold mb-4">ข้อมูลพฤติกรรมผู้บริโภค</h3>
+                <!-- Filter Inputs -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                    <div class="flex flex-col">
+                        <label for="locationFilter" class="text-sm font-medium text-gray-700">ที่อยู่</label>
+                        <select id="locationFilter" class="filter-dropdown">
+                            <option value="">ทั้งหมด</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-col">
+                        <label for="genderFilter" class="text-sm font-medium text-gray-700">เพศ</label>
+                        <select id="genderFilter" class="filter-dropdown">
+                            <option value="">ทั้งหมด</option>
+                            <option value="Male">ชาย</option>
+                            <option value="Female">หญิง</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-col">
+                        <label for="platformFilter" class="text-sm font-medium text-gray-700">แพลตฟอร์มที่ชอบ</label>
+                        <select id="platformFilter" class="filter-dropdown">
+                            <option value="">ทั้งหมด</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-col">
+                        <label for="searchInput" class="text-sm font-medium text-gray-700">ค้นหา</label>
+                        <input type="text" id="searchInput" class="filter-input" placeholder="ค้นหา...">
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table id="dataTable">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>อายุ</th>
+                                <th>เพศ</th>
+                                <th>ระดับรายได้</th>
+                                <th>แพลตฟอร์มที่ชอบ</th>
+                                <th>การใช้จ่ายเฉลี่ย</th>
+                                <th>คะแนนความพึงพอใจ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Data will be inserted here by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        // JavaScript for handling data and rendering dashboard
+        let rawData = [];
+        let currentData = [];
+        let platformChart;
+        
+        // Google Sheets URL to fetch data from
+        const googleSheetUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRaNXAMC1AVLfbD96yAmA7NRvkt2Z_8fFr1zLwhL8T4lSiTurnJLO2Q5rQ29ng3kEPEH96-8LlSXF78/pub?gid=0&single=true&output=csv';
+
+        // Get elements
+        const statusMessageEl = document.getElementById('statusMessage');
+        const dashboardContentEl = document.getElementById('dashboardContent');
+        const totalUsersEl = document.getElementById('totalUsers');
+        const avgSatisfactionEl = document.getElementById('avgSatisfaction');
+        const avgSpendingEl = document.getElementById('avgSpending');
+        const tableBody = document.querySelector('#dataTable tbody');
+        const locationFilter = document.getElementById('locationFilter');
+        const genderFilter = document.getElementById('genderFilter');
+        const platformFilter = document.getElementById('platformFilter');
+        const searchInput = document.getElementById('searchInput');
+
+        // Function to parse CSV data
+        function parseCSV(csv) {
+            const lines = csv.trim().split('\n');
+            const headers = lines[0].split(',').map(header => header.trim());
+            const data = lines.slice(1).map(line => {
+                const values = line.split(',').map(value => value.trim());
+                return headers.reduce((obj, header, index) => {
+                    obj[header] = values[index];
+                    return obj;
+                }, {});
+            });
+            return data;
+        }
+
+        // Render Cards
+        function renderCards(data) {
+            totalUsersEl.textContent = data.length;
+            const satisfactionSum = data.reduce((sum, item) => sum + parseFloat(item.satisfaction_score), 0);
+            const avgSatisfaction = (satisfactionSum / data.length).toFixed(2);
+            avgSatisfactionEl.textContent = avgSatisfaction;
+            const spendingSum = data.reduce((sum, item) => sum + parseFloat(item.avg_spending), 0);
+            const avgSpending = (spendingSum / data.length).toFixed(2);
+            avgSpendingEl.textContent = parseFloat(avgSpending).toLocaleString();
+        }
+
+        // Render Chart
+        function renderChart(data) {
+            const platformCounts = data.reduce((acc, item) => {
+                acc[item.preferred_platform] = (acc[item.preferred_platform] || 0) + 1;
+                return acc;
+            }, {});
+
+            const labels = Object.keys(platformCounts);
+            const counts = Object.values(platformCounts);
+            
+            // Define a palette of colors for the chart bars
+            const backgroundColors = [
+                'rgba(255, 99, 132, 0.8)', // Red
+                'rgba(54, 162, 235, 0.8)', // Blue
+                'rgba(255, 206, 86, 0.8)', // Yellow
+                'rgba(75, 192, 192, 0.8)', // Green
+                'rgba(153, 102, 255, 0.8)',// Purple
+                'rgba(255, 159, 64, 0.8)', // Orange
+                'rgba(199, 199, 199, 0.8)' // Grey
+            ];
+            const borderColors = [
+                'rgba(255, 99, 132, 1)',
+                'rgba(54, 162, 235, 1)',
+                'rgba(255, 206, 86, 1)',
+                'rgba(75, 192, 192, 1)',
+                'rgba(153, 102, 255, 1)',
+                'rgba(255, 159, 64, 1)',
+                'rgba(199, 199, 199, 1)'
+            ];
+
+            // Map the colors to the labels
+            const dynamicBackgroundColors = labels.map((_, index) => backgroundColors[index % backgroundColors.length]);
+            const dynamicBorderColors = labels.map((_, index) => borderColors[index % borderColors.length]);
+
+            const ctx = document.getElementById('platformChart').getContext('2d');
+            if (platformChart) {
+                platformChart.destroy();
+            }
+            platformChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'จำนวนผู้ใช้งาน',
+                        data: counts,
+                        backgroundColor: dynamicBackgroundColors,
+                        borderColor: dynamicBorderColors,
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'จำนวนผู้ใช้งาน'
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'แพลตฟอร์ม'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        title: {
+                            display: true,
+                            text: 'จำนวนผู้ใช้ตามแพลตฟอร์ม'
+                        }
+                    }
+                }
+            });
+        }
+
+        // Render Table
+        function renderTable(data) {
+            tableBody.innerHTML = '';
+            data.forEach(item => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${item.customer_id}</td>
+                    <td>${item.age}</td>
+                    <td>${item.gender === 'Male' ? 'ชาย' : 'หญิง'}</td>
+                    <td>${item.income_level}</td>
+                    <td>${item.preferred_platform}</td>
+                    <td>${parseFloat(item.avg_spending).toLocaleString()}</td>
+                    <td>${item.satisfaction_score}</td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        // Populate filters
+        function populateFilters(data) {
+            // Clear previous options
+            locationFilter.innerHTML = '<option value="">ทั้งหมด</option>';
+            platformFilter.innerHTML = '<option value="">ทั้งหมด</option>';
+
+            const locations = [...new Set(data.map(item => item.location))].sort();
+            locations.forEach(location => {
+                const option = document.createElement('option');
+                option.value = location;
+                option.textContent = location;
+                locationFilter.appendChild(option);
+            });
+
+            const platforms = [...new Set(data.map(item => item.preferred_platform))].sort();
+            platforms.forEach(platform => {
+                const option = document.createElement('option');
+                option.value = platform;
+                option.textContent = platform;
+                platformFilter.appendChild(option);
+            });
+        }
+
+        // Filter data based on selections
+        function filterData() {
+            const selectedLocation = locationFilter.value;
+            const selectedGender = genderFilter.value;
+            const selectedPlatform = platformFilter.value;
+            const searchTerm = searchInput.value.toLowerCase();
+
+            currentData = rawData.filter(item => {
+                const matchesLocation = !selectedLocation || item.location === selectedLocation;
+                const matchesGender = !selectedGender || item.gender === selectedGender;
+                const matchesPlatform = !selectedPlatform || item.preferred_platform === selectedPlatform;
+                const matchesSearch = Object.values(item).some(value =>
+                    String(value).toLowerCase().includes(searchTerm)
+                );
+                return matchesLocation && matchesGender && matchesPlatform && matchesSearch;
+            });
+
+            // Update chart and table with filtered data
+            renderChart(currentData);
+            renderTable(currentData);
+        }
+
+        // Event listeners for filters
+        locationFilter.addEventListener('change', filterData);
+        genderFilter.addEventListener('change', filterData);
+        platformFilter.addEventListener('change', filterData);
+        searchInput.addEventListener('input', filterData);
+
+        // Main function to initialize the dashboard with new data
+        function initDashboard(csvString) {
+            try {
+                rawData = parseCSV(csvString);
+                currentData = [...rawData];
+                statusMessageEl.textContent = 'โหลดข้อมูลสำเร็จแล้ว!';
+                dashboardContentEl.classList.remove('hidden');
+
+                renderCards(rawData);
+                renderChart(rawData);
+                populateFilters(rawData);
+                renderTable(rawData);
+            } catch (error) {
+                statusMessageEl.textContent = 'เกิดข้อผิดพลาดในการประมวลผลข้อมูล กรุณาตรวจสอบรูปแบบไฟล์ CSV';
+                console.error(error);
+            }
+        }
+
+        // Function to fetch data from Google Sheets URL
+        async function fetchData() {
+            try {
+                const response = await fetch(googleSheetUrl);
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                const csvText = await response.text();
+                initDashboard(csvText);
+            } catch (error) {
+                statusMessageEl.textContent = 'ไม่สามารถโหลดข้อมูลได้ กรุณาตรวจสอบลิงก์หรือการเชื่อมต่ออินเทอร์เน็ต';
+                console.error('Fetch error:', error);
+            }
+        }
+
+        // Initial fetch when the page loads
+        fetchData();
+    </script>
+</body>
+</html>
